@@ -91,20 +91,37 @@ export function stayOf(step: Step, steps: Step[]): Step | undefined {
     .find((s) => s.type === 'stay' && day(step.start) >= day(s.start) && day(step.start) <= day(s.end));
 }
 
+/** The cards before and after a transport. `steps` must be sorted. */
+function around(step: Step, steps: Step[]) {
+  const cards = steps.filter((s) => !stayOf(s, steps));
+  const index = cards.findIndex((s) => s.id === step.id);
+  return { before: cards.slice(0, index), after: cards.slice(index + 1) };
+}
+
+const isTransport = (s: Step) => s.type === 'transport';
+
 /**
- * A transport links two cards, so it has no place of its own. Except when it opens the trip,
- * where it says where you come from, or closes it, where it says where you go.
+ * A transport links two cards, so it usually has no place of its own. It has one when it opens the
+ * trip (where you come from), closes it (where you go), or connects with another transport: the
+ * transit city is where the next leg leaves from on the way there, and where a leg goes afterwards.
  * `steps` must be sorted.
  */
-export function transportEnd(step: Step, steps: Step[]): 'from' | 'to' | undefined {
-  if (step.type !== 'transport') return undefined;
-  const cards = steps.filter((s) => !stayOf(s, steps));
-  if (cards[0]?.id === step.id) return 'from';
-  if (cards.at(-1)?.id === step.id) return 'to';
+export function transportPlace(step: Step, steps: Step[]): 'from' | 'to' | undefined {
+  if (!isTransport(step)) return undefined;
+  const { before, after } = around(step, steps);
+  if (before.every(isTransport)) return 'from';
+  if (!after.length || isTransport(after[0])) return 'to';
   return undefined;
 }
 
-export const hasPlace = (step: Step, steps: Step[]) => step.type !== 'transport' || !!transportEnd(step, steps);
+export const hasPlace = (step: Step, steps: Step[]) => !isTransport(step) || !!transportPlace(step, steps);
+
+/** A leg of the way to the first stop, or of the way back from the last one. */
+export function gettingThereOrBack(step: Step, steps: Step[]): boolean {
+  if (!isTransport(step)) return false;
+  const { before, after } = around(step, steps);
+  return before.every(isTransport) || after.every(isTransport);
+}
 
 /**
  * Moves a stay to the position of another and recalculates the arrival dates.

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { findPlaces, type Place } from '../geo';
-import { nights, sortSteps, transportEnd } from '../itinerary';
+import { nights, sortSteps, transportPlace } from '../itinerary';
 import { addDays, ICONS, type Step, type StepType } from '../steps';
 import type { Preview } from './MapView';
 
@@ -52,8 +52,8 @@ export function StepForm({ initial, steps, onPreview, busy, readOnly, onSave, on
 
   // Where the step being edited falls in the trip, with its current type and date.
   const trip = steps.some((s) => s.id === step.id) ? steps.map((s) => (s.id === step.id ? step : s)) : [...steps, step];
-  const end = transportEnd(step, sortSteps(trip));
-  const placed = step.type !== 'transport' || !!end;
+  const asks = transportPlace(step, sortSteps(trip));
+  const placed = step.type !== 'transport' || !!asks;
 
   const { id, type, lat, lon } = step;
   useEffect(() => {
@@ -110,7 +110,7 @@ export function StepForm({ initial, steps, onPreview, busy, readOnly, onSave, on
       {placed && (
         <>
           <label>
-            {end === 'from' ? 'From' : end === 'to' ? 'To' : 'Location'}
+            {asks === 'from' ? 'From' : asks === 'to' ? 'To' : 'Location'}
             <span className="search">
               <input
                 value={step.location}

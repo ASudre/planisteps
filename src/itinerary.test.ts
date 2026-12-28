@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeNights, followArrival, insertDay, moveStay, nights, sortSteps, stayOf, transportEnd } from './itinerary';
+import { changeNights, followArrival, insertDay, moveStay, nights, sortSteps, stayOf, gettingThereOrBack, transportPlace } from './itinerary';
 import type { Step, StepType } from './steps';
 
 const step = (id: string, type: StepType, start: string, end = start): Step => ({
@@ -122,10 +122,10 @@ describe('transport places', () => {
   const all = sortSteps([out, ...trip, back]);
 
   it('asks where you come from and go to only at both ends of the trip', () => {
-    expect(all.map((s) => transportEnd(s, all)).filter(Boolean)).toEqual(['from', 'to']);
-    expect(transportEnd(out, all)).toBe('from');
-    expect(transportEnd(back, all)).toBe('to');
-    expect(transportEnd(trip[2], all)).toBeUndefined();
+    expect(all.map((s) => transportPlace(s, all)).filter(Boolean)).toEqual(['from', 'to']);
+    expect(transportPlace(out, all)).toBe('from');
+    expect(transportPlace(back, all)).toBe('to');
+    expect(transportPlace(trip[2], all)).toBeUndefined();
   });
 });
 
@@ -161,5 +161,26 @@ describe('activity with nights', () => {
   it('still moves with that stay when stays are reordered', () => {
     const steps = [trip[0], trek, trip[3]];
     expect(dates(moveStay(steps, 'kyoto', 'tokyo'))).toContain('trek 2027-04-06 2027-04-08');
+  });
+});
+
+describe('connecting transports', () => {
+  const leg = (id: string, date: string) => step(id, 'transport', date);
+  const connected = [
+    leg('out1', '2027-04-01T08:00'), leg('out2', '2027-04-01T12:00'),
+    trip[0],
+    leg('hop1', '2027-04-05T08:00'), leg('hop2', '2027-04-05T12:00'),
+    trip[3],
+    leg('back1', '2027-04-07T08:00'), leg('back2', '2027-04-07T12:00'),
+  ];
+
+  it('asks for the transit city', () => {
+    const asked = connected.filter((s) => s.type === 'transport').map((s) => `${s.id} ${transportPlace(s, connected)}`);
+    expect(asked).toEqual(['out1 from', 'out2 from', 'hop1 to', 'hop2 undefined', 'back1 to', 'back2 to']);
+  });
+
+  it('counts both legs of the way there and back, not those in between', () => {
+    const outer = connected.filter((s) => gettingThereOrBack(s, connected)).map((s) => s.id);
+    expect(outer).toEqual(['out1', 'out2', 'back1', 'back2']);
   });
 });
