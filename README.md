@@ -20,8 +20,10 @@ There is no server and no database.
     npm run dev     # http://localhost:5173
     npm test
     npm run build
+    npm run deploy  # publishes to https://asudre.github.io/planisteps/
 
-Phone testing needs the hosted version: Google sign-in does not accept a local network address.
+For the hosted version, also add `https://asudre.github.io` to the authorized JavaScript origins.
+Phone testing needs it: Google sign-in does not accept a local network address.
 
 ## Status
 
@@ -34,4 +36,4 @@ Phone testing needs the hosted version: Google sign-in does not accept a local n
 
 Open the trip, then **Settings → People** to invite, list and remove. It handles both the
 calendar and the files folder. Each person must also be a test user of the Google Cloud project.
-- [ ] Online hosting
+- [x] Online hosting
