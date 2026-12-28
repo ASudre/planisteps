@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { changeNights, moveStay, nextDay, nights, sortSteps, stayOf } from './itinerary';
+import type { Step, StepType } from './steps';
+
+const step = (id: string, type: StepType, start: string, end = start): Step => ({
+  id, type, start, end, title: id, location: '', notes: '',
+  allDay: !start.includes('T'), startZone: 'UTC', endZone: 'UTC',
+});
+
+const trip = [
+  step('tokyo', 'stay', '2027-04-03', '2027-04-05'),
+  step('museum', 'activity', '2027-04-04T10:00', '2027-04-04T12:00'),
+  step('train', 'transport', '2027-04-05T09:00', '2027-04-05T11:00'),
+  step('kyoto', 'stay', '2027-04-05', '2027-04-07'),
+];
+const dates = (steps: Step[]) => steps.map((s) => `${s.id} ${s.start} ${s.end}`);
+
+describe('nights', () => {
+  it('pushes what follows, but not what happens during the stay', () => {
+    expect(dates(changeNights(trip, 'tokyo', 1))).toEqual([
+      'tokyo 2027-04-03 2027-04-06',
+      'train 2027-04-06T09:00 2027-04-06T11:00',
+      'kyoto 2027-04-06 2027-04-08',
+    ]);
+  });
+
+  it('pulls what follows when a night is removed', () => {
+    expect(dates(changeNights(trip, 'tokyo', -1)).at(-1)).toBe('kyoto 2027-04-04 2027-04-06');
+  });
+
+  it('never goes below zero nights', () => {
+    expect(changeNights([step('a', 'stay', '2027-04-03')], 'a', -1)).toEqual([]);
+  });
+
+  it('keeps arrival-day activities in place when a stop gets its first night', () => {
+    const steps = [step('a', 'stay', '2027-04-03'), step('walk', 'activity', '2027-04-03')];
+    expect(changeNights(steps, 'a', 1).map((s) => s.id)).toEqual(['a']);
+  });
+
+  it('starts the next step on the day you leave the last stay', () => {
+    expect(nextDay(trip)).toBe('2027-04-07');
+    expect(nights(trip[0])).toBe(2);
+    expect(nextDay([])).toBeUndefined();
+  });
+});
+
+describe('reordering stays', () => {
+  const steps = [
+    step('out', 'transport', '2027-04-03T08:00', '2027-04-03T10:00'),
+    step('tokyo', 'stay', '2027-04-03', '2027-04-05'),
+    step('museum', 'activity', '2027-04-04T10:00', '2027-04-04T12:00'),
+    step('temple', 'activity', '2027-04-05'),
+    step('kyoto', 'stay', '2027-04-05', '2027-04-08'),
+    step('home', 'transport', '2027-04-08'),
+  ];
+
+  it('recalculates arrivals, moves activities and leaves transport alone', () => {
+    expect(dates(moveStay(steps, 'kyoto', 'tokyo'))).toEqual([
+      'tokyo 2027-04-06 2027-04-08',
+      'museum 2027-04-07T10:00 2027-04-07T12:00',
+      'temple 2027-04-03 2027-04-03',
+      'kyoto 2027-04-03 2027-04-06',
+    ]);
+  });
+
+  it('keeps a free day at the same place in the trip', () => {
+    const gap = [step('a', 'stay', '2027-04-01', '2027-04-02'), step('b', 'stay', '2027-04-03', '2027-04-06')];
+    expect(dates(moveStay(gap, 'a', 'b'))).toEqual(['a 2027-04-05 2027-04-06', 'b 2027-04-01 2027-04-04']);
+  });
+
+  it('does nothing when dropped on itself', () => {
+    expect(moveStay(steps, 'tokyo', 'tokyo')).toEqual([]);
+  });
+
+  it('puts a stop without a night before the stay starting that day', () => {
+    const same = [step('long', 'stay', '2027-04-01', '2027-04-03'), step('stop', 'stay', '2027-04-01')];
+    expect(sortSteps(same).map((s) => s.id)).toEqual(['stop', 'long']);
+  });
+});
+
+describe('activities of a stay', () => {
+  const tokyo = step('tokyo', 'stay', '2027-04-03', '2027-04-05');
+  const kyoto = step('kyoto', 'stay', '2027-04-05', '2027-04-07');
+  const owner = (type: StepType, date: string) => stayOf(step('x', type, date), [tokyo, kyoto])?.id;
+
+  it('goes to the stay covering the day, the arriving one on a changeover', () => {
+    expect(owner('activity', '2027-04-04T10:00')).toBe('tokyo');
+    expect(owner('activity', '2027-04-05')).toBe('kyoto');
+    expect(owner('activity', '2027-04-07')).toBe('kyoto');
+    expect(owner('activity', '2027-04-09')).toBeUndefined();
+    expect(owner('transport', '2027-04-04')).toBeUndefined();
+  });
+});

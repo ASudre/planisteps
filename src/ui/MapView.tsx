@@ -1,0 +1,82 @@
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { useEffect, useRef } from 'react';
+import type { Step } from '../steps';
+import { cardNumbers } from './Timeline';
+
+interface Props {
+  steps: Step[];
+  activeId?: string;
+  onSelect: (step: Step) => void;
+}
+
+export function MapView({ steps, activeId, onSelect }: Props) {
+  const element = useRef<HTMLDivElement>(null);
+  const map = useRef<L.Map>(null);
+  const layer = useRef<L.LayerGroup>(null);
+  const markers = useRef(new Map<string, L.Marker>());
+  const select = useRef(onSelect);
+  select.current = onSelect;
+
+  useEffect(() => {
+    const created = L.map(element.current!, { zoomControl: false, worldCopyJump: true }).setView([30, 10], 2);
+    L.control.zoom({ position: 'topright' }).addTo(created);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19,
+    }).addTo(created);
+    map.current = created;
+    layer.current = L.layerGroup().addTo(created);
+    const observer = new ResizeObserver(() => created.invalidateSize());
+    observer.observe(element.current!);
+    return () => {
+      observer.disconnect();
+      created.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    layer.current!.clearLayers();
+    markers.current.clear();
+    const points: L.LatLngTuple[] = [];
+    const all: L.LatLngTuple[] = [];
+    const numbers = cardNumbers(steps);
+    steps.forEach((step) => {
+      if (step.lat === undefined || step.lon === undefined) return;
+      // Activities of a stay are small dots, off the route.
+      const number = numbers.get(step.id!);
+      if (number) points.push([step.lat, step.lon]);
+      all.push([step.lat, step.lon]);
+      const title = document.createElement('span');
+      title.textContent = step.title; // as text, never as HTML
+      const marker = L.marker([step.lat, step.lon], {
+        icon: L.divIcon({
+          className: `pin ${step.type}${number ? '' : ' dot'}`,
+          html: `<span>${number ?? ''}</span>`,
+          iconSize: number ? [32, 32] : [18, 18],
+        }),
+        title: step.title,
+      })
+        .bindTooltip(title, { direction: 'top', offset: [0, -16] })
+        .on('click', () => select.current(step))
+        .addTo(layer.current!);
+      markers.current.set(step.id!, marker);
+    });
+    if (points.length > 1) {
+      L.polyline(points, { color: '#ff5d73', weight: 3, dashArray: '2 8', lineCap: 'round' }).addTo(layer.current!);
+    }
+    if (all.length) map.current!.fitBounds(L.latLngBounds(all), { padding: [48, 48], maxZoom: 12 });
+  }, [steps]);
+
+  useEffect(() => {
+    markers.current.forEach((marker, id) => {
+      marker.getElement()?.classList.toggle('active', id === activeId);
+      marker.setZIndexOffset(id === activeId ? 1000 : 0);
+    });
+    const active = activeId && markers.current.get(activeId);
+    // Only move the map when the pin is out of view, so hovering does not make it jump.
+    if (active && !map.current!.getBounds().contains(active.getLatLng())) map.current!.panTo(active.getLatLng());
+  }, [activeId, steps]);
+
+  return <div className="map" ref={element} />;
+}

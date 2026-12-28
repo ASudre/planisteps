@@ -1,0 +1,37 @@
+# Planisteps
+
+Plan your trips. Each trip is a Google calendar, each step an event.
+There is no server and no database.
+
+## Google setup (once)
+
+1. Open <https://console.cloud.google.com/> with your personal account and create a project.
+2. **APIs & Services → Library**: enable **Google Calendar API** and **Google Drive API**.
+3. **Google Auth Platform**: fill in the app name and contact email, choose **External**
+   and keep the app in **Testing**.
+4. **Audience → Test users**: add yourself.
+5. **Clients → Create client → Web application**. Under **Authorized JavaScript origins**
+   add `http://localhost:5173` (and later the address where you host the app).
+6. Copy `.env.example` to `.env.local` and paste the client ID into it.
+
+## Run
+
+    npm install
+    npm run dev     # http://localhost:5173
+    npm test
+    npm run build
+
+Phone testing needs the hosted version: Google sign-in does not accept a local network address.
+
+## Status
+
+- [x] Sign-in, trips, steps (add, edit, delete)
+- [x] Map and timeline (map by OpenStreetMap, place search by Nominatim)
+- [x] File attachments
+- [x] Shared trips and trip settings
+
+## Sharing a trip
+
+Open the trip, then **Settings → People** to invite, list and remove. It handles both the
+calendar and the files folder. Each person must also be a test user of the Google Cloud project.
+- [ ] Online hosting
