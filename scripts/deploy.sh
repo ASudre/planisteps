@@ -6,7 +6,6 @@ cd "$(dirname "$0")/.."
 grep -q '^VITE_GOOGLE_CLIENT_ID=.*[0-9].*\.apps\.googleusercontent\.com' .env.local || { echo "Set your client ID in .env.local first."; exit 1; }
 npm test
 npm run build
-remote=$(git remote get-url origin)
 name=$(git config user.name)
 email=$(git config user.email)
 site=$(mktemp -d)
@@ -16,5 +15,7 @@ touch "$site/.nojekyll"
 git -C "$site" init -q -b gh-pages
 git -C "$site" add -A
 git -C "$site" -c user.name="$name" -c user.email="$email" commit -q -m "Deploy $(git rev-parse --short HEAD)"
-git -C "$site" push -q --force "$remote" gh-pages
+# Pushed from this repository, so that its sign-in settings apply.
+git fetch -q "$site" gh-pages
+git push -q --force origin FETCH_HEAD:refs/heads/gh-pages
 echo "Published. The site updates within a minute or two."
