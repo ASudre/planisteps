@@ -15,6 +15,7 @@ export function MapView({ steps, activeId, onSelect }: Props) {
   const map = useRef<L.Map>(null);
   const layer = useRef<L.LayerGroup>(null);
   const markers = useRef(new Map<string, L.Marker>());
+  const outside = useRef(new Set<string>());
   const select = useRef(onSelect);
   select.current = onSelect;
 
@@ -38,6 +39,7 @@ export function MapView({ steps, activeId, onSelect }: Props) {
   useEffect(() => {
     layer.current!.clearLayers();
     markers.current.clear();
+    outside.current.clear();
     const points: L.LatLngTuple[] = [];
     const all: L.LatLngTuple[] = [];
     const visited: L.LatLngTuple[] = [];
@@ -50,7 +52,8 @@ export function MapView({ steps, activeId, onSelect }: Props) {
       const number = numbers.get(step.id!);
       if (number) points.push([step.lat, step.lon]);
       all.push([step.lat, step.lon]);
-      if (step.type !== 'transport' || !number || !ends.includes(number)) visited.push([step.lat, step.lon]);
+      if (step.type === 'transport' && number && ends.includes(number)) outside.current.add(step.id!);
+      else visited.push([step.lat, step.lon]);
       const title = document.createElement('span');
       title.textContent = step.title; // as text, never as HTML
       const marker = L.marker([step.lat, step.lon], {
@@ -81,7 +84,10 @@ export function MapView({ steps, activeId, onSelect }: Props) {
     });
     const active = activeId && markers.current.get(activeId);
     // Only move the map when the pin is out of view, so hovering does not make it jump.
-    if (active && !map.current!.getBounds().contains(active.getLatLng())) map.current!.panTo(active.getLatLng());
+    // Never towards the transports left out of the zoom.
+    if (active && !outside.current.has(activeId) && !map.current!.getBounds().contains(active.getLatLng())) {
+      map.current!.panTo(active.getLatLng());
+    }
   }, [activeId, steps]);
 
   return <div className="map" ref={element} />;
