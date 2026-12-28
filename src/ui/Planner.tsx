@@ -167,8 +167,7 @@ export function Planner({ token, onSignOut }: { token: string; onSignOut: () => 
     });
   }
 
-  function newActivity(stay: Step) {
-    const day = stay.start.slice(0, 10);
+  function newActivity(stay: Step, day: string) {
     setEditing({
       type: 'activity',
       title: '',

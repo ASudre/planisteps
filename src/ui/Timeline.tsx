@@ -11,7 +11,7 @@ import {
 } from '@dnd-kit/core';
 import { Fragment, useState, type ReactNode } from 'react';
 import { nights, stayOf } from '../itinerary';
-import type { Step } from '../steps';
+import { addDays, type Step } from '../steps';
 import { dayLabel, daysBetween, when } from './format';
 
 export const ICONS = { stay: '🏨', activity: '📍', transport: '✈️' };
@@ -24,7 +24,7 @@ interface Props {
   onHover: (id: string | undefined) => void;
   onNights: (step: Step, delta: number) => void;
   onMove: (id: string, targetId: string) => void;
-  onAddActivity: (stay: Step) => void;
+  onAddActivity: (stay: Step, day: string) => void;
   onInsert: (previous?: Step, next?: Step) => void;
 }
 
@@ -69,7 +69,12 @@ export function Timeline({ steps, busy, readOnly, onSelect, onHover, onNights, o
   );
   // Steps arrive sorted by start time.
   const first = steps[0]?.start.slice(0, 10);
-  const dayNumber = (step: Step) => daysBetween(first, step.start.slice(0, 10)) + 1;
+  const dayNumber = (date: string) => daysBetween(first, date.slice(0, 10)) + 1;
+  // The departure day belongs to the next stay when you arrive there that day.
+  const stayDays = (stay: Step) =>
+    Array.from({ length: nights(stay) + 1 }, (_, n) => addDays(stay.start.slice(0, 10), n)).filter(
+      (date) => stayOf({ ...stay, type: 'activity', start: date }, steps)?.id === stay.id,
+    );
   const numbers = cardNumbers(steps);
   const cards = steps.filter((s) => numbers.has(s.id!));
 
@@ -127,27 +132,37 @@ export function Timeline({ steps, busy, readOnly, onSelect, onHover, onNights, o
               )}
               {!readOnly && handle}
             </div>
-            <ul className="activities">
-              {steps.filter((s) => stayOf(s, steps)?.id === step.id).map((activity) => (
-                <li key={activity.id} className="activity">
-                  {opener(activity, 'open', (
-                    <>
-                      <strong>{ICONS.activity} {activity.title}</strong>
-                      <small>
-                        Day {dayNumber(activity)} · {dayLabel(activity.start.slice(0, 10))}
-                        {when(activity) && ` · ${when(activity)}`}
-                      </small>
-                      {details(activity)}
-                    </>
-                  ))}
+            <ul className="days">
+              {stayDays(step).map((date) => (
+                <li key={date}>
+                  <div className="day">
+                    <h3>
+                      <span>Day {dayNumber(date)}</span> {dayLabel(date)}
+                    </h3>
+                    {!readOnly && (
+                      <button aria-label={`Add activity on ${dayLabel(date)}`} disabled={busy} onClick={() => onAddActivity(step, date)}>
+                        +
+                      </button>
+                    )}
+                  </div>
+                  <ul className="activities">
+                    {steps
+                      .filter((s) => s.start.slice(0, 10) === date && stayOf(s, steps)?.id === step.id)
+                      .map((activity) => (
+                        <li key={activity.id} className="activity">
+                          {opener(activity, 'open', (
+                            <>
+                              <strong>{ICONS.activity} {activity.title}</strong>
+                              {when(activity) && <small>{when(activity)}</small>}
+                              {details(activity)}
+                            </>
+                          ))}
+                        </li>
+                      ))}
+                  </ul>
                 </li>
               ))}
             </ul>
-            {!readOnly && (
-              <button className="add-activity" onClick={() => onAddActivity(step)} disabled={busy}>
-                + Add activity
-              </button>
-            )}
           </>
         )}
       </div>
@@ -184,7 +199,7 @@ export function Timeline({ steps, busy, readOnly, onSelect, onHover, onNights, o
             <li>
               {step.start.slice(0, 10) !== cards[index - 1]?.start.slice(0, 10) && (
                 <h2>
-                  <span>Day {dayNumber(step)}</span> {dayLabel(step.start.slice(0, 10))}
+                  <span>Day {dayNumber(step.start)}</span> {dayLabel(step.start.slice(0, 10))}
                 </h2>
               )}
               {step.type === 'stay' ? (
