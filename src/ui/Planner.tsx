@@ -269,7 +269,6 @@ export function Planner({ token, onSignOut }: { token: string; onSignOut: () => 
           <div className="bar">
             <button onClick={closeTrip}>← Trips</button>
             <button onClick={() => { setEditing(null); setError(''); setSettings(true); }}>⚙ Settings</button>
-            <button onClick={onSignOut}>Sign out</button>
           </div>
           <h1>{trip.name}</h1>
           {first && last && <p>{shortDate(first)} – {shortDate(last)}</p>}
