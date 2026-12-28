@@ -36,9 +36,25 @@ export function nextDay(steps: Step[]): string | undefined {
   return (stays.length ? stays : steps).map((s) => day(s.end)).sort().at(-1);
 }
 
-/** By day. A stop without a night comes before the stay that starts the same day. */
+/**
+ * The day proposed for a step inserted between two cards: the day you arrive at the next one,
+ * or the day you leave the last one.
+ */
+export function insertDay(steps: Step[], previous?: Step, next?: Step): string | undefined {
+  // A stop without a night sorts before transport: stay on the earlier day to keep the order.
+  if (next?.type === 'stay' && nights(next) === 0 && previous && day(previous.end) < day(next.start)) {
+    return day(previous.end);
+  }
+  if (next) return day(next.start);
+  return steps.map((s) => day(s.end)).sort().at(-1);
+}
+
+/**
+ * By day. On a same day: stops without a night, then transport, then the rest,
+ * so that you travel before you arrive.
+ */
 export function sortSteps(steps: Step[]): Step[] {
-  const rank = (s: Step) => (s.type === 'stay' && nights(s) === 0 ? 0 : 1);
+  const rank = (s: Step) => (s.type === 'stay' && nights(s) === 0 ? 0 : s.type === 'transport' ? 1 : 2);
   return [...steps].sort((a, b) => day(a.start).localeCompare(day(b.start)) || rank(a) - rank(b));
 }
 

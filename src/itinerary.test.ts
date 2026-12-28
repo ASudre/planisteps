@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeNights, moveStay, nextDay, nights, sortSteps, stayOf } from './itinerary';
+import { changeNights, insertDay, moveStay, nextDay, nights, sortSteps, stayOf } from './itinerary';
 import type { Step, StepType } from './steps';
 
 const step = (id: string, type: StepType, start: string, end = start): Step => ({
@@ -75,6 +75,23 @@ describe('reordering stays', () => {
   it('puts a stop without a night before the stay starting that day', () => {
     const same = [step('long', 'stay', '2027-04-01', '2027-04-03'), step('stop', 'stay', '2027-04-01')];
     expect(sortSteps(same).map((s) => s.id)).toEqual(['stop', 'long']);
+  });
+});
+
+describe('inserting between steps', () => {
+  const tokyo = step('tokyo', 'stay', '2027-04-03', '2027-04-05');
+  const kyoto = step('kyoto', 'stay', '2027-04-05', '2027-04-07');
+
+  it('proposes the day you arrive, or the day you leave at the end', () => {
+    expect(insertDay([tokyo, kyoto], undefined, tokyo)).toBe('2027-04-03');
+    expect(insertDay([tokyo, kyoto], tokyo, kyoto)).toBe('2027-04-05');
+    expect(insertDay([tokyo, kyoto], kyoto)).toBe('2027-04-07');
+  });
+
+  it('sorts transport before the stay it leads to, even with a time', () => {
+    const out = step('out', 'transport', '2027-04-03T08:00', '2027-04-03T10:00');
+    const train = step('train', 'transport', '2027-04-05');
+    expect(sortSteps([tokyo, out, kyoto, train]).map((s) => s.id)).toEqual(['out', 'tokyo', 'train', 'kyoto']);
   });
 });
 

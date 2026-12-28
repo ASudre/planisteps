@@ -53,10 +53,15 @@ button:disabled { cursor: default; opacity: .6; }
 .activity { --type: var(--activity); }
 .transport { --type: var(--transport); }
 .timeline h2 { margin: 1.25rem 0 .5rem; color: var(--muted); font-weight: 500; }
-.timeline li:first-child h2 { margin-top: 0; }
+.timeline li:not(.insert):first-of-type h2, .timeline .insert:first-child + li h2 { margin-top: 0; }
 .timeline h2 span { color: var(--text); font-weight: 800; margin-right: .35rem; }
 .stop { position: relative; display: flex; gap: .75rem; padding-bottom: .75rem; }
 .stop::before { content: ''; position: absolute; left: 15px; top: 0; bottom: 0; border-left: 2px dashed var(--line); }
+.insert { position: relative; padding: 0 0 .75rem; }
+.insert::before { content: ''; position: absolute; left: 15px; top: 0; bottom: 0; border-left: 2px dashed var(--line); }
+.insert button { position: relative; display: block; width: 32px; min-height: 32px; padding: 0; border-radius: 50%; color: var(--accent); font-weight: 800; font-size: 1.2rem; line-height: 1; }
+/* A larger tap target than the circle. */
+.insert button::after { content: ''; position: absolute; inset: -7px; }
 .number, .pin span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: #fff; font-weight: 800; font-size: .85rem; border: 3px solid var(--surface); box-shadow: 0 2px 8px #0003; }
 .number { flex: none; position: relative; margin-top: .75rem; background: var(--type); }
 .card { flex: 1; min-width: 0; display: flex; flex-direction: column; border-radius: 1rem; box-shadow: 0 2px 10px #0000000d; overflow-wrap: anywhere; }

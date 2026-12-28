@@ -9,7 +9,7 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { nights, stayOf } from '../itinerary';
 import type { Step } from '../steps';
 import { dayLabel, daysBetween, when } from './format';
@@ -25,6 +25,7 @@ interface Props {
   onNights: (step: Step, delta: number) => void;
   onMove: (id: string, targetId: string) => void;
   onAddActivity: (stay: Step) => void;
+  onInsert: (previous?: Step, next?: Step) => void;
 }
 
 /** A stay that can be picked up by its handle, and dropped on another stay. */
@@ -59,7 +60,7 @@ export function cardNumbers(steps: Step[]): Map<string, number> {
   return new Map(cards.map((s, n) => [s.id!, n + 1]));
 }
 
-export function Timeline({ steps, busy, readOnly, onSelect, onHover, onNights, onMove, onAddActivity }: Props) {
+export function Timeline({ steps, busy, readOnly, onSelect, onHover, onNights, onMove, onAddActivity, onInsert }: Props) {
   const [dragged, setDragged] = useState<Step>();
   // A small movement is needed before dragging, so a simple tap does nothing.
   const sensors = useSensors(
@@ -153,6 +154,18 @@ export function Timeline({ steps, busy, readOnly, onSelect, onHover, onNights, o
     </div>
   );
 
+  const insert = (previous?: Step, next?: Step) => !readOnly && (
+    <li className="insert">
+      <button
+        aria-label={next ? `Add a step before ${next.title}` : 'Add a step at the end'}
+        disabled={busy}
+        onClick={() => onInsert(previous, next)}
+      >
+        +
+      </button>
+    </li>
+  );
+
   return (
     <DndContext
       sensors={sensors}
@@ -166,19 +179,23 @@ export function Timeline({ steps, busy, readOnly, onSelect, onHover, onNights, o
     >
       <ol className="timeline">
         {cards.map((step, index) => (
-          <li key={step.id}>
-            {step.start.slice(0, 10) !== cards[index - 1]?.start.slice(0, 10) && (
-              <h2>
-                <span>Day {dayNumber(step)}</span> {dayLabel(step.start.slice(0, 10))}
-              </h2>
-            )}
-            {step.type === 'stay' ? (
-              <Draggable step={step} disabled={busy || readOnly}>{(handle) => card(step, handle)}</Draggable>
-            ) : (
-              card(step)
-            )}
-          </li>
+          <Fragment key={step.id}>
+            {insert(cards[index - 1], step)}
+            <li>
+              {step.start.slice(0, 10) !== cards[index - 1]?.start.slice(0, 10) && (
+                <h2>
+                  <span>Day {dayNumber(step)}</span> {dayLabel(step.start.slice(0, 10))}
+                </h2>
+              )}
+              {step.type === 'stay' ? (
+                <Draggable step={step} disabled={busy || readOnly}>{(handle) => card(step, handle)}</Draggable>
+              ) : (
+                card(step)
+              )}
+            </li>
+          </Fragment>
         ))}
+        {cards.length > 0 && insert(cards.at(-1))}
       </ol>
       <DragOverlay>
         {dragged && <div className="card ghost">{ICONS.stay} {dragged.title} · {nights(dragged)} 🌙</div>}

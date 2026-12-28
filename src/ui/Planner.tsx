@@ -4,7 +4,7 @@ import { distanceKm, findPlaces } from '../geo';
 import { driveClient } from '../google/drive';
 import { ApiError } from '../google/request';
 import { peopleClient } from '../people';
-import { changeNights, moveStay, nextDay, sortSteps, stayOf } from '../itinerary';
+import { changeNights, insertDay, moveStay, nextDay, sortSteps, stayOf } from '../itinerary';
 import { addDays, type Step } from '../steps';
 import { daysBetween, shortDate } from './format';
 import { MapView } from './MapView';
@@ -149,17 +149,19 @@ export function Planner({ token, onSignOut }: { token: string; onSignOut: () => 
     }
   }
 
-  function newStep() {
-    const day = nextDay(steps ?? []) ?? new Date().toLocaleDateString('sv-SE');
-    const zone = steps?.at(-1)?.endZone ?? trip!.timeZone;
+  function newStep(
+    type: 'stay' | 'transport' = 'stay',
+    day = nextDay(steps ?? []) ?? new Date().toLocaleDateString('sv-SE'),
+    zone = steps?.at(-1)?.endZone ?? trip!.timeZone,
+  ) {
     setEditing({
-      type: 'stay',
+      type,
       title: '',
       location: '',
       notes: '',
       allDay: true,
       start: day,
-      end: addDays(day, 1),
+      end: type === 'stay' ? addDays(day, 1) : day,
       startZone: zone,
       endZone: zone,
     });
@@ -316,12 +318,15 @@ export function Planner({ token, onSignOut }: { token: string; onSignOut: () => 
                 busy={busy}
                 onSelect={setEditing}
                 onAddActivity={newActivity}
+                onInsert={(previous, next) =>
+                  newStep('transport', insertDay(steps!, previous, next), previous?.endZone ?? next?.startZone)
+                }
                 onHover={setHovered}
                 readOnly={!trip.canEdit}
                 onNights={(step, delta) => applyDates(changeNights(steps!, step.id!, delta))}
                 onMove={(id, target) => applyDates(moveStay(steps!, id, target))}
               />
-              {trip.canEdit && <button className="primary add" onClick={newStep} disabled={!steps}>+ Add step</button>}
+              {trip.canEdit && <button className="primary add" onClick={() => newStep()} disabled={!steps}>+ Add step</button>}
             </>
           )}
         </div>
