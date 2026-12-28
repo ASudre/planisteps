@@ -116,14 +116,16 @@ export function calendarClient(token: string) {
     },
 
     async saveStep(trip: Trip, step: Step): Promise<void> {
-      const body = JSON.stringify(toEvent(step));
+      const event = toEvent(step);
       if (!step.id) {
+        // Nulls only clear a field in a PATCH: a new event with a null property is refused as "Required".
+        const body = JSON.stringify(event, (_, value) => (value === null ? undefined : value));
         await call(`${events(trip.id)}?supportsAttachments=true`, { method: 'POST', body });
         return;
       }
       await call(`${events(trip.id)}/${step.id}?supportsAttachments=true`, {
         method: 'PATCH',
-        body,
+        body: JSON.stringify(event),
         headers: step.etag ? { 'If-Match': step.etag } : {},
       });
     },

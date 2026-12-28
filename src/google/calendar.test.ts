@@ -38,4 +38,15 @@ describe('calendar client', () => {
     await expect(calendarClient('t').saveStep(trip, step)).rejects.toMatchObject({ status: 412 });
     expect(fetch.mock.calls[0][1]).toMatchObject({ method: 'PATCH', headers: { 'If-Match': '"v1"' } });
   });
+
+  it('creates a step with no place without sending any null', async () => {
+    const fetch = stub(json({}));
+    await calendarClient('t').saveStep(trip, {
+      type: 'transport', title: 'Flight', location: '', notes: '',
+      allDay: true, start: '2027-04-01', end: '2027-04-01', startZone: 'UTC', endZone: 'UTC',
+    });
+    const { body } = fetch.mock.calls[0][1];
+    expect(body).not.toContain('null');
+    expect(JSON.parse(body).extendedProperties).toEqual({ shared: { type: 'transport' } });
+  });
 });
