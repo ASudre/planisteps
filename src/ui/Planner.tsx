@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { calendarClient, type Trip } from '../google/calendar';
 import { distanceKm, findPlaces } from '../geo';
 import { driveClient } from '../google/drive';
 import { ApiError } from '../google/request';
 import { peopleClient } from '../people';
-import { changeNights, followArrival, insertDay, hasPlace, moveStay, nextDay, sortSteps, stayOf } from '../itinerary';
+import { changeNights, followArrival, insertDay, hasPlace, moveStay, sortSteps, stayOf } from '../itinerary';
 import { addDays, type Step } from '../steps';
 import { daysBetween, shortDate } from './format';
-import { MapView } from './MapView';
+import { MapView, type Preview } from './MapView';
 import { People } from './People';
 import { StepForm } from './StepForm';
 import { Timeline } from './Timeline';
@@ -34,6 +34,14 @@ export function Planner({ token, onSignOut }: { token: string; onSignOut: () => 
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [preview, setPreview] = useState<Preview>();
+  const panel = useRef<HTMLElement>(null);
+  const scrolled = useRef(0);
+
+  // A form replaces the timeline: come back to where you were in it.
+  useLayoutEffect(() => {
+    if (!editing && !settings && panel.current) panel.current.scrollTop = scrolled.current;
+  }, [editing, settings]);
 
   const fail = useCallback(
     (e: unknown) => {
@@ -152,18 +160,17 @@ export function Planner({ token, onSignOut }: { token: string; onSignOut: () => 
   }
 
   function newStep(
-    type: 'stay' | 'transport' = 'stay',
-    day = nextDay(steps ?? []) ?? new Date().toLocaleDateString('sv-SE'),
+    day = insertDay(steps?.filter((s) => !stayOf(s, steps)).at(-1)) ?? new Date().toLocaleDateString('sv-SE'),
     zone = steps?.at(-1)?.endZone ?? trip!.timeZone,
   ) {
     setEditing({
-      type,
+      type: 'stay',
       title: '',
       location: '',
       notes: '',
       allDay: true,
       start: day,
-      end: type === 'stay' ? addDays(day, 1) : day,
+      end: addDays(day, 1),
       startZone: zone,
       endZone: zone,
     });
@@ -216,6 +223,7 @@ export function Planner({ token, onSignOut }: { token: string; onSignOut: () => 
   function closeTrip() {
     setSettings(false);
     setTrip(null);
+    scrolled.current = 0;
     setSteps(null);
     setEditing(null);
     setError('');
@@ -267,7 +275,11 @@ export function Planner({ token, onSignOut }: { token: string; onSignOut: () => 
 
   return (
     <div className="trip">
-      <aside className="panel">
+      <aside
+        className="panel"
+        ref={panel}
+        onScroll={(e) => { if (!editing && !settings) scrolled.current = e.currentTarget.scrollTop; }}
+      >
         <header className="hero" style={{ '--hue': hue(trip.id) } as React.CSSProperties}>
           <div className="bar">
             <button onClick={closeTrip}>← Trips</button>
@@ -305,6 +317,7 @@ export function Planner({ token, onSignOut }: { token: string; onSignOut: () => 
               key={editing.id ?? 'new'}
               initial={editing}
               steps={steps ?? NO_STEPS}
+              onPreview={setPreview}
               busy={busy}
               readOnly={!trip.canEdit}
               onCancel={() => setEditing(null)}
@@ -321,7 +334,7 @@ export function Planner({ token, onSignOut }: { token: string; onSignOut: () => 
                 onSelect={setEditing}
                 onAddActivity={newActivity}
                 onInsert={(previous, next) =>
-                  newStep('transport', insertDay(steps!, previous, next), previous?.endZone ?? next?.startZone)
+                  newStep(insertDay(previous, next), previous?.endZone ?? next?.startZone)
                 }
                 onHover={setHovered}
                 readOnly={!trip.canEdit}
@@ -333,7 +346,7 @@ export function Planner({ token, onSignOut }: { token: string; onSignOut: () => 
           )}
         </div>
       </aside>
-      <MapView steps={steps ?? NO_STEPS} activeId={editing?.id ?? hovered} onSelect={(s) => { setSettings(false); setEditing(s); }} />
+      <MapView steps={steps ?? NO_STEPS} preview={preview} activeId={editing?.id ?? hovered} onSelect={(s) => { setSettings(false); setEditing(s); }} />
     </div>
   );
 }

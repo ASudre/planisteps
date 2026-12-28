@@ -30,12 +30,6 @@ export function changeNights(steps: Step[], id: string, delta: number): Step[] {
   ];
 }
 
-/** Where the next step begins: when you leave the last stay or arrive by the last transport. */
-export function nextDay(steps: Step[]): string | undefined {
-  const legs = steps.filter((s) => s.type !== 'activity');
-  return (legs.length ? legs : steps).map((s) => day(s.end)).sort().at(-1);
-}
-
 /**
  * When a transport is saved: moves what follows so that nothing begins before you arrive,
  * or brings it back when you now arrive earlier. `previous` is the transport before the change.
@@ -65,16 +59,15 @@ export function followArrival(steps: Step[], transport: Step, previous?: Step): 
 }
 
 /**
- * The day proposed for a step inserted between two cards: the day you arrive at the next one,
- * or the day you leave the last one.
+ * The day proposed for a new step: the day after the previous card starts, or the day you leave it
+ * when it lasts longer. Inserted before another card, never later than that one.
  */
-export function insertDay(steps: Step[], previous?: Step, next?: Step): string | undefined {
+export function insertDay(previous?: Step, next?: Step): string | undefined {
+  if (!previous) return next && day(next.start);
   // A stop without a night sorts before transport: stay on the earlier day to keep the order.
-  if (next?.type === 'stay' && nights(next) === 0 && previous && day(previous.end) < day(next.start)) {
-    return day(previous.end);
-  }
-  if (next) return day(next.start);
-  return steps.map((s) => day(s.end)).sort().at(-1);
+  if (next?.type === 'stay' && nights(next) === 0 && day(previous.end) < day(next.start)) return day(previous.end);
+  const following = [addDays(day(previous.start), 1), day(previous.end)].sort()[1];
+  return next && day(next.start) < following ? day(next.start) : following;
 }
 
 /**
@@ -88,10 +81,11 @@ export function sortSteps(steps: Step[]): Step[] {
 
 /**
  * The stay an activity belongs to: the latest one covering its day, departure day included.
- * On a changeover day that is the stay you arrive at. Transport belongs to none.
+ * On a changeover day that is the stay you arrive at. Transport belongs to none, and neither
+ * does an activity with nights: it has its own card.
  */
 export function stayOf(step: Step, steps: Step[]): Step | undefined {
-  if (step.type !== 'activity') return undefined;
+  if (step.type !== 'activity' || nights(step) > 0) return undefined;
   return [...steps]
     .reverse()
     .find((s) => s.type === 'stay' && day(step.start) >= day(s.start) && day(step.start) <= day(s.end));
@@ -136,7 +130,8 @@ export function moveStay(steps: Step[], id: string, targetId: string): Step[] {
 
   return steps.flatMap((step) => {
     if (step.type === 'transport') return [];
-    const owner = step.type === 'stay' ? step : stayOf(step, steps);
+    // An activity of several days still moves with the stay it starts in.
+    const owner = step.type === 'stay' ? step : stayOf({ ...step, end: step.start }, steps);
     const offset = owner && offsets.get(owner.id!);
     return offset ? [{ ...step, start: shift(step.start, offset), end: shift(step.end, offset) }] : [];
   });

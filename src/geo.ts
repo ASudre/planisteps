@@ -1,4 +1,6 @@
 export interface Place {
+  /** Short name, empty for a plain address. */
+  name: string;
   label: string;
   lat: number;
   lon: number;
@@ -9,8 +11,8 @@ export async function findPlaces(query: string): Promise<Place[]> {
   const params = new URLSearchParams({ q: query, format: 'jsonv2', limit: '5' });
   const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`);
   if (!res.ok) throw new Error('Place search is unavailable, try again later.');
-  const results: { display_name: string; lat: string; lon: string }[] = await res.json();
-  return results.map((r) => ({ label: r.display_name, lat: Number(r.lat), lon: Number(r.lon) }));
+  const results: { name?: string; display_name: string; lat: string; lon: string }[] = await res.json();
+  return results.map((r) => ({ name: r.name ?? '', label: r.display_name, lat: Number(r.lat), lon: Number(r.lon) }));
 }
 
 /** Straight-line length of the route through the located points. */

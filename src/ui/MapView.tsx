@@ -5,13 +5,16 @@ import { hasPlace } from '../itinerary';
 import type { Step } from '../steps';
 import { cardNumbers } from './Timeline';
 
+export type Preview = Pick<Step, 'id' | 'type'> & { lat: number; lon: number };
+
 interface Props {
   steps: Step[];
+  preview?: Preview;
   activeId?: string;
   onSelect: (step: Step) => void;
 }
 
-export function MapView({ steps, activeId, onSelect }: Props) {
+export function MapView({ steps, preview, activeId, onSelect }: Props) {
   const element = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map>(null);
   const layer = useRef<L.LayerGroup>(null);
@@ -89,6 +92,23 @@ export function MapView({ steps, activeId, onSelect }: Props) {
       map.current!.panTo(active.getLatLng());
     }
   }, [activeId, steps]);
+
+  // The place picked in the form, before it is saved. It replaces the saved pin of that step.
+  useEffect(() => {
+    if (!preview) return;
+    const position: L.LatLngTuple = [preview.lat, preview.lon];
+    const saved = preview.id ? markers.current.get(preview.id) : undefined;
+    saved?.setOpacity(0);
+    const marker = L.marker(position, {
+      icon: L.divIcon({ className: `pin ${preview.type} active`, html: '<span></span>', iconSize: [32, 32] }),
+      zIndexOffset: 2000,
+    }).addTo(map.current!);
+    if (!map.current!.getBounds().pad(-0.1).contains(position)) map.current!.panTo(position);
+    return () => {
+      marker.remove();
+      saved?.setOpacity(1);
+    };
+  }, [preview, steps]);
 
   return <div className="map" ref={element} />;
 }

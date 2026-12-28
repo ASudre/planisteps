@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeNights, followArrival, insertDay, moveStay, nextDay, nights, sortSteps, stayOf, transportEnd } from './itinerary';
+import { changeNights, followArrival, insertDay, moveStay, nights, sortSteps, stayOf, transportEnd } from './itinerary';
 import type { Step, StepType } from './steps';
 
 const step = (id: string, type: StepType, start: string, end = start): Step => ({
@@ -38,9 +38,9 @@ describe('nights', () => {
   });
 
   it('starts the next step on the day you leave the last stay', () => {
-    expect(nextDay(trip)).toBe('2027-04-07');
+    expect(insertDay(trip.at(-1))).toBe('2027-04-07');
     expect(nights(trip[0])).toBe(2);
-    expect(nextDay([])).toBeUndefined();
+    expect(insertDay()).toBeUndefined();
   });
 });
 
@@ -83,9 +83,16 @@ describe('inserting between steps', () => {
   const kyoto = step('kyoto', 'stay', '2027-04-05', '2027-04-07');
 
   it('proposes the day you arrive, or the day you leave at the end', () => {
-    expect(insertDay([tokyo, kyoto], undefined, tokyo)).toBe('2027-04-03');
-    expect(insertDay([tokyo, kyoto], tokyo, kyoto)).toBe('2027-04-05');
-    expect(insertDay([tokyo, kyoto], kyoto)).toBe('2027-04-07');
+    expect(insertDay(undefined, tokyo)).toBe('2027-04-03');
+    expect(insertDay(tokyo, kyoto)).toBe('2027-04-05');
+    expect(insertDay(kyoto)).toBe('2027-04-07');
+  });
+
+  it('proposes the day after a step that lasts one day', () => {
+    const train = step('train', 'transport', '2027-04-05');
+    expect(insertDay(train)).toBe('2027-04-06');
+    // Never later than what it is inserted before.
+    expect(insertDay(train, kyoto)).toBe('2027-04-05');
   });
 
   it('sorts transport before the stay it leads to, even with a time', () => {
@@ -140,6 +147,19 @@ describe('overnight transport', () => {
   });
 
   it('proposes the arrival day for the next step', () => {
-    expect(nextDay([trip[0], trip[1], bus])).toBe('2027-04-06');
+    expect(insertDay(bus)).toBe('2027-04-06');
+  });
+});
+
+describe('activity with nights', () => {
+  const trek = step('trek', 'activity', '2027-04-04', '2027-04-06');
+
+  it('has its own card, outside the stay it starts in', () => {
+    expect(stayOf(trek, [trip[0], trek])).toBeUndefined();
+  });
+
+  it('still moves with that stay when stays are reordered', () => {
+    const steps = [trip[0], trek, trip[3]];
+    expect(dates(moveStay(steps, 'kyoto', 'tokyo'))).toContain('trek 2027-04-06 2027-04-08');
   });
 });

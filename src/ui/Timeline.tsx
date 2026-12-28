@@ -73,7 +73,7 @@ export function Timeline({ steps, busy, readOnly, onSelect, onHover, onNights, o
   // The departure day belongs to the next stay when you arrive there that day.
   const stayDays = (stay: Step) =>
     Array.from({ length: nights(stay) + 1 }, (_, n) => addDays(stay.start.slice(0, 10), n)).filter(
-      (date) => stayOf({ ...stay, type: 'activity', start: date }, steps)?.id === stay.id,
+      (date) => stayOf({ ...stay, type: 'activity', start: date, end: date }, steps)?.id === stay.id,
     );
   const numbers = cardNumbers(steps);
   const cards = steps.filter((s) => numbers.has(s.id!));
@@ -109,6 +109,9 @@ export function Timeline({ steps, busy, readOnly, onSelect, onHover, onNights, o
           <>
             <strong>{ICONS[step.type]} {step.title}</strong>
             {step.type !== 'stay' && when(step) && <small>{when(step)}</small>}
+            {step.type !== 'stay' && nights(step) > 0 && (
+              <small>🌙 {nights(step)} night{nights(step) > 1 && 's'}</small>
+            )}
             {details(step)}
           </>
         ))}
@@ -138,6 +141,7 @@ export function Timeline({ steps, busy, readOnly, onSelect, onHover, onNights, o
                   <div className="day">
                     <h3>
                       <span>Day {dayNumber(date)}</span> {dayLabel(date)}
+                      {nights(step) > 0 && date === step.end.slice(0, 10) && ' · Departure'}
                     </h3>
                     {!readOnly && (
                       <button aria-label={`Add activity on ${dayLabel(date)}`} disabled={busy} onClick={() => onAddActivity(step, date)}>

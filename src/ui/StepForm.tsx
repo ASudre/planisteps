@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { findPlaces, type Place } from '../geo';
 import { nights, sortSteps, transportEnd } from '../itinerary';
 import { addDays, type Step, type StepType } from '../steps';
+import type { Preview } from './MapView';
 import { ICONS } from './Timeline';
 
 const zones = Intl.supportedValuesOf('timeZone');
@@ -10,6 +11,8 @@ interface Props {
   initial: Step;
   /** The steps of the trip, sorted. */
   steps: Step[];
+  /** Where the step being edited would be, to show it on the map before saving. */
+  onPreview: (preview: Preview | undefined) => void;
   busy: boolean;
   readOnly: boolean;
   onSave: (step: Step, files: File[]) => void;
@@ -17,12 +20,19 @@ interface Props {
   onCancel: () => void;
 }
 
-export function StepForm({ initial, steps, busy, readOnly, onSave, onDelete, onCancel }: Props) {
+export function StepForm({ initial, steps, onPreview, busy, readOnly, onSave, onDelete, onCancel }: Props) {
   const [step, setStep] = useState(initial);
   const [files, setFiles] = useState<File[]>([]);
   const [problem, setProblem] = useState('');
   const [places, setPlaces] = useState<Place[]>([]);
   const set = (patch: Partial<Step>) => setStep((s) => ({ ...s, ...patch }));
+  // Until you write your own, the title is the name of the location.
+  const [ownTitle, setOwnTitle] = useState(!!initial.title);
+  const named = (name: string) => (ownTitle ? {} : { title: name });
+
+  function pick(place: Place, typed = step.location) {
+    set({ lat: place.lat, lon: place.lon, ...named(place.name || typed) });
+  }
 
   function setType(type: StepType) {
     const date = step.start.slice(0, 10);
@@ -46,11 +56,22 @@ export function StepForm({ initial, steps, busy, readOnly, onSave, onDelete, onC
   const end = transportEnd(step, sortSteps(trip));
   const placed = step.type !== 'transport' || !!end;
 
+  const { id, type, lat, lon } = step;
+  useEffect(() => {
+    onPreview(placed && lat !== undefined ? { id, type, lat, lon: lon! } : undefined);
+    return () => onPreview(undefined);
+  }, [onPreview, placed, id, type, lat, lon]);
+
+  /** The end that many nights after the start, at the same time of day. */
+  const endAfter = (start: string, count: number) => addDays(start.slice(0, 10), count) + step.end.slice(10);
+
   async function search() {
     setProblem('');
     try {
       const found = await findPlaces(step.location);
-      setPlaces(found);
+      // The best match goes on the map right away; the others can be picked instead.
+      if (found.length) pick(found[0]);
+      setPlaces(found.length > 1 ? found : []);
       if (!found.length) setProblem('No place found. Try a city or a fuller address.');
     } catch (e) {
       setProblem((e as Error).message);
@@ -87,10 +108,6 @@ export function StepForm({ initial, steps, busy, readOnly, onSave, onDelete, onC
           </button>
         ))}
       </div>
-      <label>
-        Title
-        <input value={step.title} onChange={(e) => set({ title: e.target.value })} required />
-      </label>
       {placed && (
         <>
           <label>
@@ -99,8 +116,14 @@ export function StepForm({ initial, steps, busy, readOnly, onSave, onDelete, onC
               <input
                 value={step.location}
                 onChange={(e) => {
-                  set({ location: e.target.value, lat: undefined, lon: undefined });
+                  set({ location: e.target.value, lat: undefined, lon: undefined, ...named(e.target.value) });
                   setPlaces([]);
+                }}
+                onKeyDown={(e) => {
+                  // Enter looks the place up instead of saving.
+                  if (e.key !== 'Enter') return;
+                  e.preventDefault();
+                  if (step.location.trim()) search();
                 }}
               />
               <button type="button" onClick={search} disabled={!step.location.trim()}>Find</button>
@@ -110,7 +133,7 @@ export function StepForm({ initial, steps, busy, readOnly, onSave, onDelete, onC
             <ul className="places">
               {places.map((place) => (
                 <li key={`${place.lat},${place.lon}`}>
-                  <button type="button" onClick={() => { set({ lat: place.lat, lon: place.lon }); setPlaces([]); }}>
+                  <button type="button" onClick={() => { pick(place); setPlaces([]); }}>
                     {place.label}
                   </button>
                 </li>
@@ -120,6 +143,17 @@ export function StepForm({ initial, steps, busy, readOnly, onSave, onDelete, onC
           {step.lat !== undefined && <p className="located">✓ Placed on the map</p>}
         </>
       )}
+      <label>
+        Title
+        <input
+          value={step.title}
+          onChange={(e) => {
+            setOwnTitle(!!e.target.value);
+            set({ title: e.target.value });
+          }}
+          required
+        />
+      </label>
       {step.type !== 'stay' && (
         <label className="check">
           <input type="checkbox" checked={!step.allDay} onChange={(e) => toggleTime(e.target.checked)} />
@@ -133,15 +167,15 @@ export function StepForm({ initial, steps, busy, readOnly, onSave, onDelete, onC
           value={step.start}
           onChange={(e) => {
             const start = e.target.value;
-            // Moving the arrival of a stay keeps its number of nights.
-            if (step.type === 'stay' && start) set({ start, end: addDays(start, nights(step)) });
+            // Moving a stay or an activity keeps its number of nights.
+            if (step.type !== 'transport' && start) set({ start, end: endAfter(start, nights(step)) });
             else set({ start });
           }}
           required
         />
       </label>
       {!step.allDay && zoneSelect('startZone', 'Start time zone')}
-      {step.type === 'stay' ? (
+      {step.type !== 'transport' && (
         <label>
           Nights
           <input
@@ -149,10 +183,11 @@ export function StepForm({ initial, steps, busy, readOnly, onSave, onDelete, onC
             min={0}
             max={365}
             value={nights(step)}
-            onChange={(e) => set({ end: addDays(step.start, Math.min(365, Math.max(0, Math.round(+e.target.value)))) })}
+            onChange={(e) => set({ end: endAfter(step.start, Math.min(365, Math.max(0, Math.round(+e.target.value)))) })}
           />
         </label>
-      ) : (
+      )}
+      {step.type !== 'stay' && (
         <label>
           End
           <input type={dateType} value={step.end} onChange={(e) => set({ end: e.target.value })} required />
