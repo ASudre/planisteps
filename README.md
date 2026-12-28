@@ -20,7 +20,9 @@ There is no server and no database.
     npm run dev     # http://localhost:5173
     npm test
     npm run build
-    npm run deploy  # publishes to https://asudre.github.io/planisteps/
+
+Each push to `main` is tested and published to <https://asudre.github.io/planisteps/> by GitHub Actions.
+The client ID comes from the repository variable `VITE_GOOGLE_CLIENT_ID`.
 
 For the hosted version, also add `https://asudre.github.io` to the authorized JavaScript origins.
 Phone testing needs it: Google sign-in does not accept a local network address.
