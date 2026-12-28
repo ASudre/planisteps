@@ -83,6 +83,8 @@ button:disabled { cursor: default; opacity: .6; }
 .activities li { border-top: 1px solid var(--line); }
 .activities .open { padding-block: .6rem; border-radius: 0; font-size: .95rem; }
 .pin.dot span { width: 18px; height: 18px; }
+/* Centred on its point of the route, whatever its width. */
+.leg span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; background: var(--surface); color: var(--text); border: 2px solid var(--transport); border-radius: 1rem; padding: .1rem .5rem; font-size: .8rem; font-weight: 700; }
 .ghost { padding: .85rem 1rem; font-weight: 700; cursor: grabbing; }
 .nights button { width: 44px; padding: 0; border-radius: 50%; font-size: 1.3rem; }
 .card small { color: var(--muted); }

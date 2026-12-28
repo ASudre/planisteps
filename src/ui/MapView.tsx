@@ -1,8 +1,9 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
-import { hasPlace } from '../itinerary';
+import { hasPlace, nights, transportEnd } from '../itinerary';
 import type { Step } from '../steps';
+import { daysBetween } from './format';
 import { cardNumbers } from './Timeline';
 
 export type Preview = Pick<Step, 'id' | 'type'> & { lat: number; lon: number };
@@ -75,6 +76,31 @@ export function MapView({ steps, preview, activeId, onSelect }: Props) {
     if (points.length > 1) {
       L.polyline(points, { color: '#ff5d73', weight: 3, dashArray: '2 8', lineCap: 'round' }).addTo(layer.current!);
     }
+    // The days of each overnight transport, halfway along its part of the route.
+    const first = steps[0]?.start.slice(0, 10);
+    const dayNumber = (date: string) => daysBetween(first, date.slice(0, 10)) + 1;
+    const located = (s: Step) => numbers.has(s.id!) && s.lat !== undefined && hasPlace(s, steps);
+    steps.forEach((step, index) => {
+      // Not the ones that open or close the trip: getting there and back.
+      if (step.type !== 'transport' || nights(step) < 1 || transportEnd(step, steps)) return;
+      const from = steps.slice(0, index).reverse().find(located);
+      const to = steps.slice(index + 1).find(located);
+      if (from?.lat === undefined || to?.lat === undefined) return;
+      // Halfway on screen, which is not halfway in latitude.
+      const { project, unproject } = L.CRS.EPSG3857;
+      const middle = project.call(L.CRS.EPSG3857, L.latLng(from.lat, from.lon!))
+        .add(project.call(L.CRS.EPSG3857, L.latLng(to.lat, to.lon!)))
+        .divideBy(2);
+      L.marker(unproject.call(L.CRS.EPSG3857, middle), {
+        icon: L.divIcon({
+          className: 'leg',
+          html: `<span>🌙 Day ${dayNumber(step.start)} → ${dayNumber(step.end)}</span>`,
+          iconSize: [0, 0],
+        }),
+      })
+        .on('click', () => select.current(step))
+        .addTo(layer.current!);
+    });
     // With nothing else to frame, show them rather than nothing.
     const framed = visited.length ? visited : all;
     if (framed.length) map.current!.fitBounds(L.latLngBounds(framed), { padding: [48, 48], maxZoom: 12 });
