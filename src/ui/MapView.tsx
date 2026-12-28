@@ -40,13 +40,17 @@ export function MapView({ steps, activeId, onSelect }: Props) {
     markers.current.clear();
     const points: L.LatLngTuple[] = [];
     const all: L.LatLngTuple[] = [];
+    const visited: L.LatLngTuple[] = [];
     const numbers = cardNumbers(steps);
+    // Transport opening or closing the trip is often far from the rest: it should not set the zoom.
+    const ends = [1, numbers.size];
     steps.forEach((step) => {
       if (step.lat === undefined || step.lon === undefined) return;
       // Activities of a stay are small dots, off the route.
       const number = numbers.get(step.id!);
       if (number) points.push([step.lat, step.lon]);
       all.push([step.lat, step.lon]);
+      if (step.type !== 'transport' || !number || !ends.includes(number)) visited.push([step.lat, step.lon]);
       const title = document.createElement('span');
       title.textContent = step.title; // as text, never as HTML
       const marker = L.marker([step.lat, step.lon], {
@@ -65,7 +69,9 @@ export function MapView({ steps, activeId, onSelect }: Props) {
     if (points.length > 1) {
       L.polyline(points, { color: '#ff5d73', weight: 3, dashArray: '2 8', lineCap: 'round' }).addTo(layer.current!);
     }
-    if (all.length) map.current!.fitBounds(L.latLngBounds(all), { padding: [48, 48], maxZoom: 12 });
+    // With nothing else to frame, show them rather than nothing.
+    const framed = visited.length ? visited : all;
+    if (framed.length) map.current!.fitBounds(L.latLngBounds(framed), { padding: [48, 48], maxZoom: 12 });
   }, [steps]);
 
   useEffect(() => {
