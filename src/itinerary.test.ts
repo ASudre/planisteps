@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeNights, insertDay, moveStay, nextDay, nights, sortSteps, stayOf, transportEnd } from './itinerary';
+import { changeNights, followArrival, insertDay, moveStay, nextDay, nights, sortSteps, stayOf, transportEnd } from './itinerary';
 import type { Step, StepType } from './steps';
 
 const step = (id: string, type: StepType, start: string, end = start): Step => ({
@@ -119,5 +119,27 @@ describe('transport places', () => {
     expect(transportEnd(out, all)).toBe('from');
     expect(transportEnd(back, all)).toBe('to');
     expect(transportEnd(trip[2], all)).toBeUndefined();
+  });
+});
+
+describe('overnight transport', () => {
+  const bus = step('train', 'transport', '2027-04-05T22:00', '2027-04-06T07:00');
+
+  it('pushes what follows to the arrival day', () => {
+    expect(dates(followArrival(trip, bus, trip[2]))).toEqual(['kyoto 2027-04-06 2027-04-08']);
+  });
+
+  it('brings it back when you arrive the same day again', () => {
+    const late = [trip[0], trip[1], bus, step('kyoto', 'stay', '2027-04-06', '2027-04-08')];
+    expect(dates(followArrival(late, trip[2], bus))).toEqual(['kyoto 2027-04-05 2027-04-07']);
+  });
+
+  it('leaves free days alone', () => {
+    const later = [...trip.slice(0, 3), step('kyoto', 'stay', '2027-04-09', '2027-04-10')];
+    expect(followArrival(later, bus, trip[2])).toEqual([]);
+  });
+
+  it('proposes the arrival day for the next step', () => {
+    expect(nextDay([trip[0], trip[1], bus])).toBe('2027-04-06');
   });
 });

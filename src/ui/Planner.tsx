@@ -4,7 +4,7 @@ import { distanceKm, findPlaces } from '../geo';
 import { driveClient } from '../google/drive';
 import { ApiError } from '../google/request';
 import { peopleClient } from '../people';
-import { changeNights, insertDay, hasPlace, moveStay, nextDay, sortSteps, stayOf } from '../itinerary';
+import { changeNights, followArrival, insertDay, hasPlace, moveStay, nextDay, sortSteps, stayOf } from '../itinerary';
 import { addDays, type Step } from '../steps';
 import { daysBetween, shortDate } from './format';
 import { MapView } from './MapView';
@@ -111,6 +111,8 @@ export function Planner({ token, onSignOut }: { token: string; onSignOut: () => 
       if (match) position = { lat: match.lat, lon: match.lon };
     }
     await api.saveStep(trip!, { ...step, ...position, attachments });
+    const previous = steps!.find((s) => s.id === step.id);
+    for (const moved of followArrival(steps!, step, previous)) await api.moveStep(trip!, moved);
   }
 
   async function applyDates(moved: Step[]) {

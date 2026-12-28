@@ -30,10 +30,38 @@ export function changeNights(steps: Step[], id: string, delta: number): Step[] {
   ];
 }
 
-/** Where the next step begins: when you leave the last stay, or after the last step. */
+/** Where the next step begins: when you leave the last stay or arrive by the last transport. */
 export function nextDay(steps: Step[]): string | undefined {
-  const stays = steps.filter((s) => s.type === 'stay');
-  return (stays.length ? stays : steps).map((s) => day(s.end)).sort().at(-1);
+  const legs = steps.filter((s) => s.type !== 'activity');
+  return (legs.length ? legs : steps).map((s) => day(s.end)).sort().at(-1);
+}
+
+/**
+ * When a transport is saved: moves what follows so that nothing begins before you arrive,
+ * or brings it back when you now arrive earlier. `previous` is the transport before the change.
+ * `steps` must be sorted. Returns only the other steps that change.
+ */
+export function followArrival(steps: Step[], transport: Step, previous?: Step): Step[] {
+  if (transport.type !== 'transport') return [];
+  const departure = day(transport.start);
+  const arrival = day(transport.end);
+  const others = steps.filter((s) => s.id !== transport.id);
+  // A stop without a night, or an earlier transport of the same day, comes before this one.
+  const comesAfter = (s: Step) => {
+    if (day(s.start) !== departure) return day(s.start) > departure;
+    if (s.type === 'stay') return nights(s) > 0;
+    return s.type === 'activity' || s.start > transport.start;
+  };
+  const following = others.filter((s) => comesAfter(stayOf(s, others) ?? s));
+  const next = following.map((s) => day(s.start)).sort()[0];
+  if (!next) return [];
+
+  // Only a change of the arrival alone brings steps back: free days are left as they are.
+  const was = previous && day(previous.start) === departure ? day(previous.end) : departure;
+  let delta = 0;
+  if (next < arrival) delta = daysFrom(next, arrival);
+  else if (arrival < was && next === was) delta = daysFrom(was, arrival);
+  return delta ? following.map((s) => ({ ...s, start: shift(s.start, delta), end: shift(s.end, delta) })) : [];
 }
 
 /**
