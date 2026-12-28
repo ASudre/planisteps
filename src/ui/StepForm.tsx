@@ -1,9 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { findPlaces, type Place } from '../geo';
 import { nights, sortSteps, transportEnd } from '../itinerary';
-import { addDays, type Step, type StepType } from '../steps';
+import { addDays, ICONS, type Step, type StepType } from '../steps';
 import type { Preview } from './MapView';
-import { ICONS } from './Timeline';
 
 const zones = Intl.supportedValuesOf('timeZone');
 

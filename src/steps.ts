@@ -1,5 +1,9 @@
 export type StepType = 'stay' | 'activity' | 'transport';
 
+export const ICONS: Record<StepType, string> = { stay: '🏨', activity: '📸', transport: '✈️' };
+/** The icon written before the title in Google Calendar. The variation selector may be dropped. */
+const ICON_PREFIX = /^(?:🏨|📸|✈)\uFE0F?\s*/u;
+
 export interface Attachment {
   fileUrl: string;
   title?: string;
@@ -74,11 +78,12 @@ export function fromEvent(event: CalendarEvent, fallbackZone: string): Step {
   const endZone = event.end.timeZone ?? startZone;
   const position = lat && lon ? { lat: Number(lat), lon: Number(lon) } : {};
   const cut = (value: string) => (allDay ? value.slice(0, 10) : value);
+  const kind: StepType = type === 'stay' || type === 'transport' ? type : 'activity';
   return {
     id: event.id,
     etag: event.etag,
-    type: type === 'stay' || type === 'transport' ? type : 'activity',
-    title: event.summary ?? '(untitled)',
+    type: kind,
+    title: event.summary?.replace(ICON_PREFIX, '') || '(untitled)',
     location: event.location ?? '',
     notes: event.description ?? '',
     allDay,
@@ -98,7 +103,7 @@ export function toEvent(step: Step): CalendarEvent {
       ? { date: value, dateTime: null, timeZone: null }
       : { date: null, dateTime: `${value}:00`, timeZone: zone };
   return {
-    summary: step.title,
+    summary: `${ICONS[step.type]} ${step.title}`,
     location: step.location,
     description: step.notes,
     attachments: step.attachments ?? [],

@@ -55,4 +55,12 @@ describe('step <-> event', () => {
     const step = fromEvent({ start: { date: '2027-04-05' }, end: { date: '2027-04-06' } }, 'UTC');
     expect(step).toMatchObject({ type: 'activity', title: '(untitled)', start: '2027-04-05', end: '2027-04-05' });
   });
+
+  it('writes the type icon in the calendar title only', () => {
+    const event = toEvent(flight);
+    expect(event.summary).toBe('✈️ Paris → Tokyo');
+    expect(fromEvent(event, 'UTC').title).toBe('Paris → Tokyo');
+    // Without its variation selector, as some editors leave it.
+    expect(fromEvent({ ...event, summary: '✈ Paris → Tokyo' }, 'UTC').title).toBe('Paris → Tokyo');
+  });
 });

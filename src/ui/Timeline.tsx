@@ -11,10 +11,8 @@ import {
 } from '@dnd-kit/core';
 import { Fragment, useState, type ReactNode } from 'react';
 import { hasPlace, nights, stayOf } from '../itinerary';
-import { addDays, type Step } from '../steps';
+import { addDays, ICONS, type Step } from '../steps';
 import { dayLabel, daysBetween, when } from './format';
-
-export const ICONS = { stay: '🏨', activity: '📍', transport: '✈️' };
 
 interface Props {
   steps: Step[];
