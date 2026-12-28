@@ -38,13 +38,31 @@ export function People({ tripId, list, invite, remove }: Props) {
     setBusy(false);
   }
 
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setStatus('Link copied.');
+    } catch {
+      setStatus(`Copy this link: ${link}`);
+    }
+  }
+
+  async function share() {
+    try {
+      await navigator.share({ title: 'Planisteps', url: link });
+    } catch (e) {
+      // Closing the share sheet is not an error.
+      if ((e as Error).name !== 'AbortError') failed(e);
+    }
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     const address = email.trim();
     run(async () => {
       await invite(address, role);
       setEmail('');
-    }, `${address} is invited. They can also use this link: ${link}`);
+    }, `${address} is invited. Now send them the join link.`);
   }
 
   return (
@@ -76,6 +94,11 @@ export function People({ tripId, list, invite, remove }: Props) {
         </select>
         <button className="primary" disabled={busy}>{busy ? 'Working…' : 'Invite'}</button>
       </form>
+      <p>The trip only appears for someone once they open this link.</p>
+      <div className="row">
+        <button type="button" onClick={copy}>Copy link</button>
+        {'share' in navigator && <button type="button" onClick={share}>Share link</button>}
+      </div>
       {status && <p className="status" role="status">{status}</p>}
     </>
   );
