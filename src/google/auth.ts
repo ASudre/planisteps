@@ -11,14 +11,14 @@ const KEY = 'planisteps.token.v2';
 export const isConfigured = Boolean(CLIENT_ID);
 
 export function storedToken(): string | null {
-  const raw = sessionStorage.getItem(KEY);
+  const raw = localStorage.getItem(KEY);
   if (!raw) return null;
   const { token, expiresAt } = JSON.parse(raw);
   return Date.now() < expiresAt ? token : null;
 }
 
 export function signOut() {
-  sessionStorage.removeItem(KEY);
+  localStorage.removeItem(KEY);
 }
 
 export function signIn(): Promise<string> {
@@ -36,7 +36,7 @@ export function signIn(): Promise<string> {
             return reject(new Error('Please allow both Calendar and Drive access.'));
           }
           const expiresAt = Date.now() + (Number(res.expires_in) - 60) * 1000;
-          sessionStorage.setItem(KEY, JSON.stringify({ token: res.access_token, expiresAt }));
+          localStorage.setItem(KEY, JSON.stringify({ token: res.access_token, expiresAt }));
           resolve(res.access_token);
         },
         error_callback: (err: any) => reject(new Error(err.message ?? 'Sign-in cancelled.')),
