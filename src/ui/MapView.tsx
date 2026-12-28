@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
+import { hasPlace } from '../itinerary';
 import type { Step } from '../steps';
 import { cardNumbers } from './Timeline';
 
@@ -44,15 +45,14 @@ export function MapView({ steps, activeId, onSelect }: Props) {
     const all: L.LatLngTuple[] = [];
     const visited: L.LatLngTuple[] = [];
     const numbers = cardNumbers(steps);
-    // Transport opening or closing the trip is often far from the rest: it should not set the zoom.
-    const ends = [1, numbers.size];
     steps.forEach((step) => {
-      if (step.lat === undefined || step.lon === undefined) return;
+      if (step.lat === undefined || step.lon === undefined || !hasPlace(step, steps)) return;
       // Activities of a stay are small dots, off the route.
       const number = numbers.get(step.id!);
       if (number) points.push([step.lat, step.lon]);
       all.push([step.lat, step.lon]);
-      if (step.type === 'transport' && number && ends.includes(number)) outside.current.add(step.id!);
+      // The only transports left open or close the trip, often far from the rest: they should not set the zoom.
+      if (step.type === 'transport') outside.current.add(step.id!);
       else visited.push([step.lat, step.lon]);
       const title = document.createElement('span');
       title.textContent = step.title; // as text, never as HTML

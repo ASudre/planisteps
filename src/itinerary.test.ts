@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeNights, insertDay, moveStay, nextDay, nights, sortSteps, stayOf } from './itinerary';
+import { changeNights, insertDay, moveStay, nextDay, nights, sortSteps, stayOf, transportEnd } from './itinerary';
 import type { Step, StepType } from './steps';
 
 const step = (id: string, type: StepType, start: string, end = start): Step => ({
@@ -106,5 +106,18 @@ describe('activities of a stay', () => {
     expect(owner('activity', '2027-04-07')).toBe('kyoto');
     expect(owner('activity', '2027-04-09')).toBeUndefined();
     expect(owner('transport', '2027-04-04')).toBeUndefined();
+  });
+});
+
+describe('transport places', () => {
+  const out = step('out', 'transport', '2027-04-03');
+  const back = step('back', 'transport', '2027-04-07');
+  const all = sortSteps([out, ...trip, back]);
+
+  it('asks where you come from and go to only at both ends of the trip', () => {
+    expect(all.map((s) => transportEnd(s, all)).filter(Boolean)).toEqual(['from', 'to']);
+    expect(transportEnd(out, all)).toBe('from');
+    expect(transportEnd(back, all)).toBe('to');
+    expect(transportEnd(trip[2], all)).toBeUndefined();
   });
 });

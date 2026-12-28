@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { findPlaces, type Place } from '../geo';
-import { nights } from '../itinerary';
+import { nights, sortSteps, transportEnd } from '../itinerary';
 import { addDays, type Step, type StepType } from '../steps';
 import { ICONS } from './Timeline';
 
@@ -8,6 +8,8 @@ const zones = Intl.supportedValuesOf('timeZone');
 
 interface Props {
   initial: Step;
+  /** The steps of the trip, sorted. */
+  steps: Step[];
   busy: boolean;
   readOnly: boolean;
   onSave: (step: Step, files: File[]) => void;
@@ -15,7 +17,7 @@ interface Props {
   onCancel: () => void;
 }
 
-export function StepForm({ initial, busy, readOnly, onSave, onDelete, onCancel }: Props) {
+export function StepForm({ initial, steps, busy, readOnly, onSave, onDelete, onCancel }: Props) {
   const [step, setStep] = useState(initial);
   const [files, setFiles] = useState<File[]>([]);
   const [problem, setProblem] = useState('');
@@ -38,6 +40,11 @@ export function StepForm({ initial, busy, readOnly, onSave, onDelete, onCancel }
     const convert = (value: string, time: string) => (timed ? `${value}T${time}` : value.slice(0, 10));
     set({ allDay: !timed, start: convert(step.start, '10:00'), end: convert(step.end, '11:00') });
   }
+
+  // Where the step being edited falls in the trip, with its current type and date.
+  const trip = steps.some((s) => s.id === step.id) ? steps.map((s) => (s.id === step.id ? step : s)) : [...steps, step];
+  const end = transportEnd(step, sortSteps(trip));
+  const placed = step.type !== 'transport' || !!end;
 
   async function search() {
     setProblem('');
@@ -84,31 +91,35 @@ export function StepForm({ initial, busy, readOnly, onSave, onDelete, onCancel }
         Title
         <input value={step.title} onChange={(e) => set({ title: e.target.value })} required />
       </label>
-      <label>
-        Location
-        <span className="search">
-          <input
-            value={step.location}
-            onChange={(e) => {
-              set({ location: e.target.value, lat: undefined, lon: undefined });
-              setPlaces([]);
-            }}
-          />
-          <button type="button" onClick={search} disabled={!step.location.trim()}>Find</button>
-        </span>
-      </label>
-      {places.length > 0 && (
-        <ul className="places">
-          {places.map((place) => (
-            <li key={`${place.lat},${place.lon}`}>
-              <button type="button" onClick={() => { set({ lat: place.lat, lon: place.lon }); setPlaces([]); }}>
-                {place.label}
-              </button>
-            </li>
-          ))}
-        </ul>
+      {placed && (
+        <>
+          <label>
+            {end === 'from' ? 'From' : end === 'to' ? 'To' : 'Location'}
+            <span className="search">
+              <input
+                value={step.location}
+                onChange={(e) => {
+                  set({ location: e.target.value, lat: undefined, lon: undefined });
+                  setPlaces([]);
+                }}
+              />
+              <button type="button" onClick={search} disabled={!step.location.trim()}>Find</button>
+            </span>
+          </label>
+          {places.length > 0 && (
+            <ul className="places">
+              {places.map((place) => (
+                <li key={`${place.lat},${place.lon}`}>
+                  <button type="button" onClick={() => { set({ lat: place.lat, lon: place.lon }); setPlaces([]); }}>
+                    {place.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {step.lat !== undefined && <p className="located">✓ Placed on the map</p>}
+        </>
       )}
-      {step.lat !== undefined && <p className="located">✓ Placed on the map</p>}
       {step.type !== 'stay' && (
         <label className="check">
           <input type="checkbox" checked={!step.allDay} onChange={(e) => toggleTime(e.target.checked)} />

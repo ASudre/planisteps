@@ -70,6 +70,21 @@ export function stayOf(step: Step, steps: Step[]): Step | undefined {
 }
 
 /**
+ * A transport links two cards, so it has no place of its own. Except when it opens the trip,
+ * where it says where you come from, or closes it, where it says where you go.
+ * `steps` must be sorted.
+ */
+export function transportEnd(step: Step, steps: Step[]): 'from' | 'to' | undefined {
+  if (step.type !== 'transport') return undefined;
+  const cards = steps.filter((s) => !stayOf(s, steps));
+  if (cards[0]?.id === step.id) return 'from';
+  if (cards.at(-1)?.id === step.id) return 'to';
+  return undefined;
+}
+
+export const hasPlace = (step: Step, steps: Step[]) => step.type !== 'transport' || !!transportEnd(step, steps);
+
+/**
  * Moves a stay to the position of another and recalculates the arrival dates.
  * Each stay keeps its nights, and its activities move with it. Transport never moves.
  * `steps` must be sorted. Returns only the steps that change.

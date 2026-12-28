@@ -10,7 +10,7 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import { Fragment, useState, type ReactNode } from 'react';
-import { nights, stayOf } from '../itinerary';
+import { hasPlace, nights, stayOf } from '../itinerary';
 import { addDays, type Step } from '../steps';
 import { dayLabel, daysBetween, when } from './format';
 
@@ -91,7 +91,7 @@ export function Timeline({ steps, busy, readOnly, onSelect, onHover, onNights, o
 
   const details = (step: Step) => (
     <>
-      {step.location && (
+      {step.location && hasPlace(step, steps) && (
         <small>{step.location}{step.lat === undefined && ' (not on the map)'}</small>
       )}
       {step.notes && <span className="excerpt">{step.notes}</span>}

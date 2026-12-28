@@ -4,7 +4,7 @@ import { distanceKm, findPlaces } from '../geo';
 import { driveClient } from '../google/drive';
 import { ApiError } from '../google/request';
 import { peopleClient } from '../people';
-import { changeNights, insertDay, moveStay, nextDay, sortSteps, stayOf } from '../itinerary';
+import { changeNights, insertDay, hasPlace, moveStay, nextDay, sortSteps, stayOf } from '../itinerary';
 import { addDays, type Step } from '../steps';
 import { daysBetween, shortDate } from './format';
 import { MapView } from './MapView';
@@ -261,7 +261,7 @@ export function Planner({ token, onSignOut }: { token: string; onSignOut: () => 
 
   const first = steps?.[0]?.start.slice(0, 10);
   const last = steps?.map((s) => s.end.slice(0, 10)).sort().at(-1);
-  const km = Math.round(distanceKm((steps ?? []).flatMap((s) => (s.lat === undefined || stayOf(s, steps!) ? [] : [{ lat: s.lat, lon: s.lon! }]))));
+  const km = Math.round(distanceKm((steps ?? []).flatMap((s) => (s.lat === undefined || stayOf(s, steps!) || !hasPlace(s, steps!) ? [] : [{ lat: s.lat, lon: s.lon! }]))));
 
   return (
     <div className="trip">
@@ -302,6 +302,7 @@ export function Planner({ token, onSignOut }: { token: string; onSignOut: () => 
             <StepForm
               key={editing.id ?? 'new'}
               initial={editing}
+              steps={steps ?? NO_STEPS}
               busy={busy}
               readOnly={!trip.canEdit}
               onCancel={() => setEditing(null)}
