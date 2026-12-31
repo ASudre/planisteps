@@ -27,6 +27,19 @@ The client ID comes from the repository variable `VITE_GOOGLE_CLIENT_ID`.
 For the hosted version, also add `https://asudre.github.io` to the authorized JavaScript origins.
 Phone testing needs it: Google sign-in does not accept a local network address.
 
+## MCP server
+
+Lets a local AI app (Claude Code, Claude Desktop) read and change your trips. Changes are applied
+at once, for everyone the trip is shared with. Files can't be added or removed this way.
+
+1. In the same Google Cloud project: **Clients → Create client → Desktop app**. Download its JSON
+   to `~/.config/planisteps/client.json`.
+2. `npm run mcp:login`, then open the address it prints.
+3. In the project folder:
+   `claude mcp add --scope user planisteps -- "$PWD/node_modules/.bin/tsx" "$PWD/mcp/server.ts"`
+
+While the Google app is in **Testing**, the sign-in expires after 7 days: run step 2 again.
+
 ## Status
 
 - [x] Sign-in, trips, steps (add, edit, delete)

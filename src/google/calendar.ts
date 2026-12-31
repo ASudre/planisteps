@@ -115,19 +115,21 @@ export function calendarClient(token: string) {
       return sortSteps(items.map((e) => fromEvent(e, trip.timeZone)));
     },
 
-    async saveStep(trip: Trip, step: Step): Promise<void> {
+    /** Returns the ID of the event. */
+    async saveStep(trip: Trip, step: Step): Promise<string> {
       const event = toEvent(step);
       if (!step.id) {
         // Nulls only clear a field in a PATCH: a new event with a null property is refused as "Required".
         const body = JSON.stringify(event, (_, value) => (value === null ? undefined : value));
-        await call(`${events(trip.id)}?supportsAttachments=true`, { method: 'POST', body });
-        return;
+        const created = await call(`${events(trip.id)}?supportsAttachments=true`, { method: 'POST', body });
+        return created?.id;
       }
       await call(`${events(trip.id)}/${step.id}?supportsAttachments=true`, {
         method: 'PATCH',
         body: JSON.stringify(event),
         headers: step.etag ? { 'If-Match': step.etag } : {},
       });
+      return step.id;
     },
 
     /** Changes the dates only, leaving the rest of the event as it is. */

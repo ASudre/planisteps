@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { calendarClient, type Trip } from '../google/calendar';
-import { distanceKm, findPlaces } from '../geo';
+import { distanceKm, locate } from '../geo';
 import { driveClient } from '../google/drive';
 import { ApiError } from '../google/request';
 import { peopleClient } from '../people';
@@ -112,13 +112,7 @@ export function Planner({ token, onSignOut }: { token: string; onSignOut: () => 
       const { folderId } = await withFolder(trip!);
       for (const file of files) attachments = [...attachments, await drive.upload(folderId!, file)];
     }
-    let position = { lat: step.lat, lon: step.lon };
-    if (step.location && step.lat === undefined) {
-      // A failed search must not block saving: the step just stays off the map.
-      const [match] = await findPlaces(step.location).catch(() => []);
-      if (match) position = { lat: match.lat, lon: match.lon };
-    }
-    await api.saveStep(trip!, { ...step, ...position, attachments });
+    await api.saveStep(trip!, { ...(await locate(step)), attachments });
     const previous = steps!.find((s) => s.id === step.id);
     for (const moved of followArrival(steps!, step, previous)) await api.moveStep(trip!, moved);
   }
